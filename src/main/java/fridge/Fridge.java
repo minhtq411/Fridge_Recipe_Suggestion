@@ -44,7 +44,7 @@ public class Fridge {
                          item_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
                          food_id INTEGER NOT NULL,
                          expiry_date DATE NOT NULL,
-                         quantity REAL,
+                         quantity REAL NOT NULL,
                          unit TEXT,
                          FOREIGN KEY (food_id) REFERENCES Food(id)
                  )""");

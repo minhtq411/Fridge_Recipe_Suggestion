@@ -10,7 +10,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-public class FridgeTest {
+public class FridgeAndFoodTest {
 
     public final String url = "jdbc:postgresql://localhost:5432/fridge_test";
     public final String user = "postgres";
