@@ -29,26 +29,30 @@ public class Fridge {
 
             try(Statement statement = connection.createStatement()) {
                 statement.execute("""
+                    CREATE TABLE IF NOT EXISTS Fridge_item  (
+                         item_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                         food_id INTEGER NOT NULL,
+                         expiry_date DATE NOT NULL,
+                         quantity REAL NOT NULL,
+                         unit TEXT NOT NULL,
+                         FOREIGN KEY (food_id) REFERENCES Food(id)
+                 )""");
+            }
+
+            try(Statement statement = connection.createStatement()) {
+                statement.execute("""
                     CREATE TABLE IF NOT EXISTS Recipe_Ingredient  (
                          recipe_id INTEGER,
                          ingredient_id INTEGER,
+                         quantity REAL NOT NULL,
+                         unit TEXT NOT NULL,
                          FOREIGN KEY (recipe_id) REFERENCES Recipe(recipe_id),
                          PRIMARY KEY (recipe_id, ingredient_id),
                          FOREIGN KEY (ingredient_id) REFERENCES Food(id)
                  )""");
             }
 
-            try(Statement statement = connection.createStatement()) {
-                statement.execute("""
-                    CREATE TABLE IF NOT EXISTS Fridge_item  (
-                         item_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-                         food_id INTEGER NOT NULL,
-                         expiry_date DATE NOT NULL,
-                         quantity REAL NOT NULL,
-                         unit TEXT,
-                         FOREIGN KEY (food_id) REFERENCES Food(id)
-                 )""");
-            }
+
         }
     }
 }
