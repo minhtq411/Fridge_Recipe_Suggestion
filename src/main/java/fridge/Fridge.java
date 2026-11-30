@@ -51,8 +51,6 @@ public class Fridge {
                          FOREIGN KEY (ingredient_id) REFERENCES Food(id)
                  )""");
             }
-
-
         }
     }
 }
