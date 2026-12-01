@@ -20,8 +20,22 @@ public class FoodRepository {
         String foodName = food.getFoodName();
         String insert = "INSERT INTO Food(name) VALUES (?)";
         try(Connection connection = DriverManager.getConnection(url, username, password)) {
-            try (PreparedStatement ps = connection.prepareStatement(insert)) {
+            try(PreparedStatement ps = connection.prepareStatement(insert)) {
                 ps.setString(1, foodName);
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    // Delete item from the fridge
+    public void deleteItem(Integer foodId) throws SQLException, IllegalArgumentException {
+        if(foodId == null) {
+            throw new IllegalArgumentException();
+        }
+        String delete = "DELETE FROM Food WHERE id = ?";
+        try(Connection connection = DriverManager.getConnection(url, username, password)) {
+            try(PreparedStatement ps = connection.prepareStatement(delete)) {
+                ps.setInt(1, foodId);
                 ps.executeUpdate();
             }
         }

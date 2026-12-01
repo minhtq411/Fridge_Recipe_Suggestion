@@ -16,6 +16,36 @@ public class RecipeRepository {
         this.password = password;
     }
 
+    // Delete recipe (both tables)
+    public void deleteItem(Integer recipeId) throws SQLException, IllegalArgumentException {
+        if(recipeId == null) {
+            throw new IllegalArgumentException();
+        }
+
+        try(Connection connection = DriverManager.getConnection(url, username, password)) {
+            connection.setAutoCommit(false);
+            // Delete item from recipe_ingredient first
+            try {
+                String statementOne = "DELETE FROM Recipe_ingredient WHERE recipe_id = ?";
+                try(PreparedStatement ps = connection.prepareStatement(statementOne)) {
+                    ps.setInt(1, recipeId);
+                    ps.executeUpdate();
+                }
+
+                // Then delete item from recipe
+                String statementTwo = "DELETE FROM Recipe WHERE recipe_id = ?";
+                try(PreparedStatement pss = connection.prepareStatement(statementTwo)) {
+                    pss.setInt(1, recipeId);
+                    pss.executeUpdate();
+                }
+                connection.commit();
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            }
+        }
+    }
+
     // Add recipe to the table
     public void addItem(Recipe recipe) throws SQLException {
         try(Connection connection = DriverManager.getConnection(url, username, password)) {

@@ -30,6 +30,21 @@ public class FridgeItemRepository {
         }
     }
 
+    // Delete item that has been appointed
+    public void deleteItem(Integer itemId) throws SQLException, IllegalArgumentException {
+        if(itemId == null) {
+            throw new IllegalArgumentException();
+        }
+
+        String delete = "DELETE FROM Fridge_item WHERE item_id = ?";
+        try(Connection connection = DriverManager.getConnection(url, username, password)) {
+            try(PreparedStatement ps = connection.prepareStatement(delete)) {
+                ps.setInt(1, itemId);
+                ps.executeUpdate();
+            }
+        }
+    }
+
     // Show all items in the fridge
     public List<FridgeItem> showItems() throws SQLException {
         List<FridgeItem> list = new ArrayList<>();

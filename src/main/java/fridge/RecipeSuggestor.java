@@ -29,6 +29,10 @@ public class RecipeSuggestor {
         HashMap<Integer, HashMap<String, Double>> ingredients = new HashMap<>();
         for(FridgeItem food : availableFood) {
             int foodId = food.showFoodId();
+            // Check if expiry date is before today to ignore
+            if(food.showExpiry().isBefore(today)) {
+                continue;
+            }
             if(ingredients.containsKey(foodId)) {
                 HashMap<String, Double> quantityUnit = ingredients.get(foodId);
                 String unit = food.showUnit();
@@ -77,15 +81,28 @@ public class RecipeSuggestor {
                     missingIngredients.add(missed);
                 }
             }
-            recipeDetails.add(new RecipeDetail(recipe, 0.0, missingIngredients));
-        }
 
+            // Calculate score
+            double score = calculateScore(neededIngredient.size(), missingIngredients.size(), 0);
+
+            recipeDetails.add(new RecipeDetail(recipe, score, missingIngredients));
+        }
         return recipeDetails;
+    }
+
+    // TODO: Calculate score
+    public static double calculateScore(int totalIngredients, int missingCount, int nearExpiryCount) {
+        double score = 10.0;
+        if(totalIngredients != 0) {
+            score = (double) (totalIngredients - missingCount) / totalIngredients;
+            score *= 10;
+        }
+        return score;
     }
 
     public List<RecipeDetail> rankingRecipes() {
         List<RecipeDetail> sortedDetails = new ArrayList<>(evaluateAll());
-        sortedDetails.sort((x, y) -> Double.compare(y.getScore(), x.getScore()));
+        sortedDetails.sort((x, y) -> Double.compare(y.score(), x.score()));
         return sortedDetails;
     }
 
@@ -93,7 +110,7 @@ public class RecipeSuggestor {
         List<RecipeDetail> recipes = new ArrayList<>();
         List<RecipeDetail> allRecipes = evaluateAll();
         for(RecipeDetail detail : allRecipes) {
-            if(detail.getMissingIngredients().isEmpty()) {
+            if(detail.missingIngredients().isEmpty()) {
                 recipes.add(detail);
             }
         }
@@ -106,8 +123,8 @@ public class RecipeSuggestor {
         List<RecipeDetail> lst = new ArrayList<>();
         List<RecipeDetail> allRecipes = evaluateAll();
         for(RecipeDetail recipe : allRecipes) {
-            int totalIngredientNeed = recipe.getRecipe().getIngredients().size();
-            int numMissing = recipe.getMissingIngredients().size();
+            int totalIngredientNeed = recipe.recipe().getIngredients().size();
+            int numMissing = recipe.missingIngredients().size();
             // != 0 since we need to remove case where missing 0 ingredients
             if(numMissing != 0 && (long) numMissing * 3 <= totalIngredientNeed) {
                 lst.add(recipe);

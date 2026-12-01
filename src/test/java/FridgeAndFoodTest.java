@@ -18,7 +18,7 @@ public class FridgeAndFoodTest {
     public FoodRepository repo;
 
     @BeforeEach
-    void setUp() throws SQLException {
+    public void setUp() throws SQLException {
         repo = new FoodRepository(url, password, user);
         try (Connection conn = DriverManager.getConnection(url, user, password)) {
             try (Statement st = conn.createStatement()) {
@@ -29,7 +29,7 @@ public class FridgeAndFoodTest {
     }
 
     @AfterEach
-    void clear() throws SQLException {
+    public void clear() throws SQLException {
         try(Connection conn = DriverManager.getConnection(url, user, password)) {
             try (Statement st = conn.createStatement()) {
                 st.execute("DROP TABLE IF EXISTS Food");
@@ -38,7 +38,7 @@ public class FridgeAndFoodTest {
     }
 
     @Test
-    void insertedIngredientCanBeReadBack() throws SQLException {
+    public void insertedIngredientCanBeReadBack() throws SQLException {
         try (Connection conn = DriverManager.getConnection(url, user, password)) {
             try (PreparedStatement ps = conn.prepareStatement(
                     "INSERT INTO Food(name) VALUES (?)")) {
@@ -56,18 +56,44 @@ public class FridgeAndFoodTest {
     }
 
     @Test
-    void emptyTable() throws SQLException {
+    public void emptyTable() throws SQLException {
         List<Food> list = new ArrayList<>();
         assertEquals(list, repo.showItem());
     }
 
     @Test
-    void testOneItemAdded() throws SQLException {
+    public void testOneItemAdded() throws SQLException {
         Food myFood = new Food(null, "egg");
         repo.addItem(myFood);
         List<Food> lst = repo.showItem();
         assertEquals(1, lst.size());
         assertEquals("egg", lst.getFirst().getFoodName());
         assertNotNull(lst.getFirst().getFoodId());
+    }
+
+    @Test
+    public void testDeleteOneItem() throws SQLException {
+        Food myFood = new Food(null, "egg");
+        repo.addItem(myFood);
+        repo.deleteItem(1);
+        assertEquals(0, repo.showItem().size());
+    }
+
+    @Test
+    public void testNullIdItem() throws SQLException {
+        Food nonExistFood = new Food(null, "doesn't exist food");
+        assertThrows(IllegalArgumentException.class, () -> repo.deleteItem(null));
+    }
+
+    @Test
+    public void deleteNonExistItem() throws SQLException {
+        Food egg = new Food(null, "egg");
+        Food milk = new Food(null, "milk");
+        repo.addItem(egg);
+        repo.addItem(milk);
+        repo.deleteItem(3);
+        assertThrows(IllegalArgumentException.class, () -> repo.deleteItem(null));
+        repo.deleteItem(2);
+        assertEquals(1, repo.showItem().size());
     }
 }

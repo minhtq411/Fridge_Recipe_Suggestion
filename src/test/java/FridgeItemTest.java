@@ -19,7 +19,7 @@ public class FridgeItemTest {
 
 
     @BeforeEach
-    void setUp() throws SQLException {
+    public void setUp() throws SQLException {
         fridgeRepo = new FridgeItemRepository(url, password, user);
 
         try (Connection conn = DriverManager.getConnection(url, user, password)) {
@@ -39,7 +39,7 @@ public class FridgeItemTest {
     }
 
     @AfterEach
-    void clear() throws SQLException {
+    public void clear() throws SQLException {
         try(Connection conn = DriverManager.getConnection(url, user, password)) {
             try (Statement st = conn.createStatement()) {
                 st.execute("DROP TABLE IF EXISTS Fridge_item");
@@ -49,13 +49,13 @@ public class FridgeItemTest {
     }
 
     @Test
-    void emptyTable() throws SQLException {
+    public void emptyTable() throws SQLException {
         List<FridgeItem> list = new ArrayList<>();
         assertEquals(list, fridgeRepo.showItems());
     }
 
     @Test
-    void checkOneItem() throws SQLException {
+    public void checkOneItem() throws SQLException {
         LocalDate date = LocalDate.of(2026, 5, 4);
         FridgeItem item = new FridgeItem(null, 3, date, "dozen", 1.0);
         fridgeRepo.addItem(item);
@@ -67,4 +67,17 @@ public class FridgeItemTest {
         assertNotNull(lst.getFirst().showItemId());
         assertEquals(3, lst.getFirst().showFoodId());
     }
+
+    @Test
+    public void deleteItemTest() throws SQLException {
+        FridgeItem item1 = new FridgeItem(null, 1, LocalDate.of(2027,2,2), "dozen", 1.0);
+        FridgeItem item2 = new FridgeItem(null, 2, LocalDate.of(2027, 3, 4), "mL", 200.0);
+        fridgeRepo.addItem(item1);
+        fridgeRepo.addItem(item2);
+        assertThrows(IllegalArgumentException.class, () -> fridgeRepo.deleteItem(null));
+        fridgeRepo.deleteItem(3);
+        fridgeRepo.deleteItem(2);
+        assertEquals(1, fridgeRepo.showItems().size());
+    }
+
 }

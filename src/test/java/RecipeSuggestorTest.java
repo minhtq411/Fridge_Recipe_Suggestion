@@ -75,12 +75,12 @@ public class RecipeSuggestorTest {
         RecipeIngredient missingSauce = new RecipeIngredient(3, 30.0, "mL");
         List<RecipeIngredient> noMissing = new ArrayList<>();
 
-        assertEquals(noMissing, suggestor.rankingRecipes().getFirst().getMissingIngredients());
+        assertEquals(noMissing, suggestor.rankingRecipes().getFirst().missingIngredients());
         assertEquals(2, suggestor.rankingRecipes().size());
-        assertEquals(wineBottle, suggestor.rankingRecipes().getFirst().getRecipe());
-        assertEquals(missingSauce.getFoodId(), suggestor.rankingRecipes().getLast().getMissingIngredients().getFirst().getFoodId());
-        assertEquals(missingSauce.getQuantity(), suggestor.rankingRecipes().getLast().getMissingIngredients().getFirst().getQuantity());
-        assertEquals(missingSauce.getUnit(), suggestor.rankingRecipes().getLast().getMissingIngredients().getFirst().getUnit());
+        assertEquals(wineBottle, suggestor.rankingRecipes().getFirst().recipe());
+        assertEquals(missingSauce.getFoodId(), suggestor.rankingRecipes().getLast().missingIngredients().getFirst().getFoodId());
+        assertEquals(missingSauce.getQuantity(), suggestor.rankingRecipes().getLast().missingIngredients().getFirst().getQuantity());
+        assertEquals(missingSauce.getUnit(), suggestor.rankingRecipes().getLast().missingIngredients().getFirst().getUnit());
     }
 
     @Test
@@ -102,7 +102,7 @@ public class RecipeSuggestorTest {
         Recipe friedEgg = new Recipe("fried egg", 6, eggIngredients);
         recipes.add(friedEgg);
         RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
-        assertEquals(0, suggestor.evaluateAll().getFirst().getMissingIngredients().size());
+        assertEquals(0, suggestor.evaluateAll().getFirst().missingIngredients().size());
     }
 
     @Test
@@ -124,7 +124,7 @@ public class RecipeSuggestorTest {
         Recipe friedEgg = new Recipe("fried egg", 6, eggIngredients);
         recipes.add(friedEgg);
         RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
-        List<RecipeIngredient> missingIngredients = suggestor.evaluateAll().getFirst().getMissingIngredients();
+        List<RecipeIngredient> missingIngredients = suggestor.evaluateAll().getFirst().missingIngredients();
         assertEquals(2, missingIngredients.size());
         assertEquals(10.0, missingIngredients.getFirst().getQuantity());
         assertEquals(1.0, missingIngredients.getLast().getQuantity());
@@ -148,8 +148,8 @@ public class RecipeSuggestorTest {
         RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
 
         assertEquals(1, suggestor.evaluateAll().size());
-        assertEquals(0.5, suggestor.evaluateAll().getFirst().getMissingIngredients().getFirst().getQuantity());
-        assertEquals("L", suggestor.evaluateAll().getFirst().getMissingIngredients().getFirst().getUnit());
+        assertEquals(0.5, suggestor.evaluateAll().getFirst().missingIngredients().getFirst().getQuantity());
+        assertEquals("L", suggestor.evaluateAll().getFirst().missingIngredients().getFirst().getUnit());
     }
 
     @Test
@@ -174,9 +174,9 @@ public class RecipeSuggestorTest {
 
         RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
         assertEquals(2, suggestor.evaluateAll().size());
-        assertEquals(waterBottle.getRecipeId(), suggestor.evaluateAll().getFirst().getRecipe().getRecipeId());
-        assertEquals(waterBottle.getRecipeName(), suggestor.evaluateAll().getFirst().getRecipe().getRecipeName());
-        assertEquals(waterBottle.getIngredients(), suggestor.evaluateAll().getFirst().getRecipe().getIngredients());
+        assertEquals(waterBottle.getRecipeId(), suggestor.evaluateAll().getFirst().recipe().getRecipeId());
+        assertEquals(waterBottle.getRecipeName(), suggestor.evaluateAll().getFirst().recipe().getRecipeName());
+        assertEquals(waterBottle.getIngredients(), suggestor.evaluateAll().getFirst().recipe().getIngredients());
     }
 
     @Test
@@ -230,8 +230,8 @@ public class RecipeSuggestorTest {
         recipes.add(cake);
         RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
         assertEquals(1, suggestor.almostAvailableToCook().size());
-        assertEquals(cake.getRecipeName(), suggestor.almostAvailableToCook().getFirst().getRecipe().getRecipeName());
-        assertEquals(cake.getRecipeId(), suggestor.almostAvailableToCook().getFirst().getRecipe().getRecipeId());
+        assertEquals(cake.getRecipeName(), suggestor.almostAvailableToCook().getFirst().recipe().getRecipeName());
+        assertEquals(cake.getRecipeId(), suggestor.almostAvailableToCook().getFirst().recipe().getRecipeId());
     }
 
     @Test
@@ -261,8 +261,8 @@ public class RecipeSuggestorTest {
         recipes.add(cake);
         RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
         assertEquals(1, suggestor.almostAvailableToCook().size());
-        assertEquals(cake.getRecipeName(), suggestor.almostAvailableToCook().getFirst().getRecipe().getRecipeName());
-        assertEquals(cake.getRecipeId(), suggestor.almostAvailableToCook().getFirst().getRecipe().getRecipeId());
+        assertEquals(cake.getRecipeName(), suggestor.almostAvailableToCook().getFirst().recipe().getRecipeName());
+        assertEquals(cake.getRecipeId(), suggestor.almostAvailableToCook().getFirst().recipe().getRecipeId());
     }
 
     @Test
@@ -293,5 +293,137 @@ public class RecipeSuggestorTest {
         recipes.add(cake);
         RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
         assertEquals(0, suggestor.almostAvailableToCook().size());
+    }
+
+    @Test
+    public void basicScoreTestForEnoughIngredient() {
+        FridgeItem milk = new FridgeItem(1, 1, LocalDate.of(2026, 12, 30), "mL", 500.0);
+        FridgeItem flour = new FridgeItem(2, 2, LocalDate.of(2028,3,3), "g", 150.0);
+        FridgeItem egg = new FridgeItem(3,3,LocalDate.of(2026,12,25), "unit", 6.0);
+        FridgeItem sugar = new FridgeItem(4, 4, LocalDate.of(2027, 5,5), "g", 500.0);
+        List<FridgeItem> fridge = new ArrayList<>();
+        fridge.add(milk);
+        fridge.add(flour);
+        fridge.add(egg);
+        fridge.add(sugar);
+
+        List<Recipe> recipes = new ArrayList<>();
+        List<RecipeIngredient> cakeIngredient = new ArrayList<>();
+        RecipeIngredient myMilk = new RecipeIngredient(1, 250.0, "mL");
+        RecipeIngredient myFlour = new RecipeIngredient(2, 100.0, "g");
+        RecipeIngredient myEgg = new RecipeIngredient(3, 5.0, "unit");
+        RecipeIngredient mySugar = new RecipeIngredient(4, 350.0, "g");
+        cakeIngredient.add(myEgg);
+        cakeIngredient.add(myFlour);
+        cakeIngredient.add(mySugar);
+        cakeIngredient.add(myMilk);
+        Recipe cake = new Recipe("cake", 10, cakeIngredient);
+        recipes.add(cake);
+        RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
+        assertEquals(8.0, suggestor.evaluateAll().getFirst().score());
+    }
+
+    @Test
+    public void basicScoreTestForMissingAtLeastOneIngredient() {
+        FridgeItem milk = new FridgeItem(1, 1, LocalDate.of(2026, 12, 30), "mL", 500.0);
+        FridgeItem flour = new FridgeItem(2, 2, LocalDate.of(2028,3,3), "g", 150.0);
+        FridgeItem egg = new FridgeItem(3,3,LocalDate.of(2026,12,25), "unit", 6.0);
+        FridgeItem sugar = new FridgeItem(4, 4, LocalDate.of(2027, 5,5), "g", 500.0);
+        List<FridgeItem> fridge = new ArrayList<>();
+        fridge.add(milk);
+        fridge.add(flour);
+        fridge.add(egg);
+        fridge.add(sugar);
+
+        List<Recipe> recipes = new ArrayList<>();
+        List<RecipeIngredient> cakeIngredient = new ArrayList<>();
+        RecipeIngredient myMilk = new RecipeIngredient(1, 250.0, "mL");
+        // Missing flour
+        RecipeIngredient myFlour = new RecipeIngredient(2, 200.0, "g");
+        RecipeIngredient myEgg = new RecipeIngredient(3, 5.0, "unit");
+        RecipeIngredient mySugar = new RecipeIngredient(4, 350.0, "g");
+        cakeIngredient.add(myEgg);
+        cakeIngredient.add(myFlour);
+        cakeIngredient.add(mySugar);
+        cakeIngredient.add(myMilk);
+        Recipe cake = new Recipe("cake", 10, cakeIngredient);
+        recipes.add(cake);
+        RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
+        assertEquals(7.5, suggestor.evaluateAll().getFirst().score());
+    }
+
+    @Test
+    public void noExpiryViolated() {
+        FridgeItem milk = new FridgeItem(1, 1, LocalDate.of(2026, 12, 30), "mL", 500.0);
+        FridgeItem flour = new FridgeItem(2, 2, LocalDate.of(2028,3,3), "g", 150.0);
+        FridgeItem egg = new FridgeItem(3,3,LocalDate.of(2026,12,25), "unit", 6.0);
+        FridgeItem sugar = new FridgeItem(4, 4, LocalDate.of(2027, 5,5), "g", 500.0);
+        List<FridgeItem> fridge = new ArrayList<>();
+        fridge.add(milk);
+        fridge.add(flour);
+        fridge.add(egg);
+        fridge.add(sugar);
+
+        List<Recipe> recipes = new ArrayList<>();
+        List<RecipeIngredient> cakeIngredient = new ArrayList<>();
+        RecipeIngredient myMilk = new RecipeIngredient(1, 250.0, "mL");
+        RecipeIngredient myFlour = new RecipeIngredient(2, 100.0, "g");
+        RecipeIngredient myEgg = new RecipeIngredient(3, 5.0, "unit");
+        RecipeIngredient mySugar = new RecipeIngredient(4, 350.0, "g");
+        cakeIngredient.add(myEgg);
+        cakeIngredient.add(myFlour);
+        cakeIngredient.add(mySugar);
+        cakeIngredient.add(myMilk);
+        Recipe cake = new Recipe("cake", 10, cakeIngredient);
+        recipes.add(cake);
+        RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
+        assertEquals(8.0, suggestor.evaluateAll().getFirst().score());
+    }
+
+    @Test
+    public void oneExpiryViolated() {
+        FridgeItem milk = new FridgeItem(1, 1, LocalDate.of(2024, 12, 30), "mL", 500.0);
+        FridgeItem flour = new FridgeItem(2, 2, LocalDate.of(2028,3,3), "g", 150.0);
+        FridgeItem egg = new FridgeItem(3,3,LocalDate.of(2026,12,25), "unit", 6.0);
+        FridgeItem sugar = new FridgeItem(4, 4, LocalDate.of(2027, 5,5), "g", 500.0);
+        List<FridgeItem> fridge = new ArrayList<>();
+        fridge.add(milk);
+        fridge.add(flour);
+        fridge.add(egg);
+        fridge.add(sugar);
+
+        List<Recipe> recipes = new ArrayList<>();
+        List<RecipeIngredient> cakeIngredient = new ArrayList<>();
+        RecipeIngredient myMilk = new RecipeIngredient(1, 250.0, "mL");
+        RecipeIngredient myFlour = new RecipeIngredient(2, 100.0, "g");
+        RecipeIngredient myEgg = new RecipeIngredient(3, 5.0, "unit");
+        RecipeIngredient mySugar = new RecipeIngredient(4, 350.0, "g");
+        cakeIngredient.add(myEgg);
+        cakeIngredient.add(myFlour);
+        cakeIngredient.add(mySugar);
+        cakeIngredient.add(myMilk);
+        Recipe cake = new Recipe("cake", 10, cakeIngredient);
+        recipes.add(cake);
+        RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
+        assertEquals(7.5, suggestor.evaluateAll().getFirst().score());
+    }
+
+    @Test
+    public void sameTypeOfIngredientButExpire() {
+        FridgeItem egg1 = new FridgeItem(1, 1, LocalDate.of(2024, 12, 30), "unit", 6.0);
+        FridgeItem egg2 = new FridgeItem(2, 1, LocalDate.of(2028,3,3), "unit", 6.0);
+        List<FridgeItem> fridge = new ArrayList<>();
+        fridge.add(egg1);
+        fridge.add(egg2);
+
+        List<Recipe> recipes = new ArrayList<>();
+        List<RecipeIngredient> eggIngredient = new ArrayList<>();
+        RecipeIngredient myEgg1 = new RecipeIngredient(1, 8.0, "unit");
+        eggIngredient.add(myEgg1);
+        Recipe friedEgg = new Recipe("fried egg", 4, eggIngredient);
+        recipes.add(friedEgg);
+        RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
+        assertEquals(0, suggestor.almostAvailableToCook().size());
+        assertEquals(2.0, suggestor.evaluateAll().getFirst().missingIngredients().getFirst().getQuantity());
     }
 }
