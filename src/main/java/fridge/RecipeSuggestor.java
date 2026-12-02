@@ -1,14 +1,19 @@
 package fridge;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 
 public class RecipeSuggestor {
     private final List<Recipe> availableRecipes;
     private final List<FridgeItem> availableFood;
     private final LocalDate today;
+    private static final long NEAR_EXPIRY_DAYS = 2;
+    private static final double MAX_BASE = 8.0;
+    private static final double MAX_BONUS = 2.0;
 
     public RecipeSuggestor(List<Recipe> availableRecipes, List<FridgeItem> availableFood, LocalDate today) {
         this.availableRecipes = new ArrayList<>(availableRecipes);
@@ -24,7 +29,12 @@ public class RecipeSuggestor {
         return new ArrayList<>(availableFood);
     }
 
+    private record FoodKey(int foodId, String unit) {}
+
     public List<RecipeDetail> evaluateAll() {
+        // Set to contain almost expire item
+        HashSet<FoodKey> nearExpiryKeys = new HashSet<>();
+
         // Collect and combine similar ingredients into each line
         HashMap<Integer, HashMap<String, Double>> ingredients = new HashMap<>();
         for(FridgeItem food : availableFood) {
@@ -32,6 +42,12 @@ public class RecipeSuggestor {
             // Check if expiry date is before today to ignore
             if(food.showExpiry().isBefore(today)) {
                 continue;
+            }
+
+            // Check if there is any ingredient nearly expire (at most 2 days)
+            long daysUntilExpiry = ChronoUnit.DAYS.between(today, food.showExpiry());
+            if (daysUntilExpiry >= 0 && daysUntilExpiry <= NEAR_EXPIRY_DAYS) {
+                nearExpiryKeys.add(new FoodKey(food.showFoodId(), food.showUnit()));
             }
             if(ingredients.containsKey(foodId)) {
                 HashMap<String, Double> quantityUnit = ingredients.get(foodId);
@@ -54,9 +70,15 @@ public class RecipeSuggestor {
         // Iterate through recipe's ingredient and find all their missing ingredients
         List<RecipeDetail> recipeDetails = new ArrayList<>();
         for(Recipe recipe : availableRecipes) {
+            int nearExpiryCount = 0;
             List<RecipeIngredient> neededIngredient = recipe.getIngredients();
             List<RecipeIngredient> missingIngredients = new ArrayList<>();
             for(RecipeIngredient ingredient : neededIngredient) {
+                // Check if any of the ingredient in the recipe in those existed almost expire items
+                FoodKey key = new FoodKey(ingredient.getFoodId(), ingredient.getUnit());
+                if (nearExpiryKeys.contains(key)) {
+                    nearExpiryCount++;
+                }
                 int ingredientId = ingredient.getFoodId();
                 if(ingredients.containsKey(ingredientId)) {
                     HashMap<String, Double> quantityUnit = ingredients.get(ingredientId);
@@ -83,7 +105,7 @@ public class RecipeSuggestor {
             }
 
             // Calculate score
-            double score = calculateScore(neededIngredient.size(), missingIngredients.size(), 0);
+            double score = calculateScore(neededIngredient.size(), missingIngredients.size(), nearExpiryCount);
 
             recipeDetails.add(new RecipeDetail(recipe, score, missingIngredients));
         }
@@ -91,13 +113,29 @@ public class RecipeSuggestor {
     }
 
     // TODO: Calculate score
-    public static double calculateScore(int totalIngredients, int missingCount, int nearExpiryCount) {
-        double score = 10.0;
-        if(totalIngredients != 0) {
-            score = (double) (totalIngredients - missingCount) / totalIngredients;
-            score *= 10;
+    public static double calculateScore(int totalIngredients, int missingCount, int nearExpiryCount) throws IllegalArgumentException {
+        double bonus = 0.0;
+        double base = 0.0;
+
+        if(totalIngredients < 0 || missingCount < 0 || nearExpiryCount < 0) {
+            throw new IllegalArgumentException("total ingredients or missing count or near expiry count less than 0");
         }
-        return score;
+
+        if(nearExpiryCount > totalIngredients || missingCount > totalIngredients) {
+            throw new IllegalArgumentException("near expiry items or missing items can't be more than total ingredients");
+        }
+
+        if(totalIngredients != 0) {
+            base = (double) (totalIngredients - missingCount) / totalIngredients;
+            base *= MAX_BASE;
+
+            bonus = (double) nearExpiryCount / totalIngredients;
+            bonus *= MAX_BONUS;
+        } else {
+            base = MAX_BASE;
+        }
+
+        return base + bonus;
     }
 
     public List<RecipeDetail> rankingRecipes() {

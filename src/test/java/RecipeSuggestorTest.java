@@ -8,7 +8,7 @@ import java.util.List;
 
 public class RecipeSuggestorTest {
     public RecipeSuggestor suggestor;
-    public static final LocalDate testTime = LocalDate.of(2025,12,5);
+    public static final LocalDate testTime = LocalDate.of(2026,12,5);
 
     @Test
     public void emptyFridge() {
@@ -166,7 +166,7 @@ public class RecipeSuggestorTest {
         Recipe waterBottle = new Recipe("water bottle", 5, waterIngredient);
         List<RecipeIngredient> wineIngredient = new ArrayList<>();
         RecipeIngredient myWine = new RecipeIngredient(2, 20.0, "mL");
-        waterIngredient.add(myWine);
+        wineIngredient.add(myWine);
         Recipe wineBottle = new Recipe("wine bottle", 9, wineIngredient);
         List<Recipe> recipes = new ArrayList<>();
         recipes.add(waterBottle);
@@ -349,7 +349,7 @@ public class RecipeSuggestorTest {
         Recipe cake = new Recipe("cake", 10, cakeIngredient);
         recipes.add(cake);
         RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
-        assertEquals(7.5, suggestor.evaluateAll().getFirst().score());
+        assertEquals(6.0, suggestor.evaluateAll().getFirst().score());
     }
 
     @Test
@@ -405,7 +405,7 @@ public class RecipeSuggestorTest {
         Recipe cake = new Recipe("cake", 10, cakeIngredient);
         recipes.add(cake);
         RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
-        assertEquals(7.5, suggestor.evaluateAll().getFirst().score());
+        assertEquals(6.0, suggestor.evaluateAll().getFirst().score());
     }
 
     @Test
@@ -425,5 +425,86 @@ public class RecipeSuggestorTest {
         RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
         assertEquals(0, suggestor.almostAvailableToCook().size());
         assertEquals(2.0, suggestor.evaluateAll().getFirst().missingIngredients().getFirst().getQuantity());
+    }
+
+    @Test
+    public void allAlmostExpire() {
+        FridgeItem milk = new FridgeItem(1, 1, LocalDate.of(2026, 12, 7), "mL", 500.0);
+        FridgeItem flour = new FridgeItem(2, 2, LocalDate.of(2026,12,6), "g", 150.0);
+        FridgeItem egg = new FridgeItem(3,3,LocalDate.of(2026,12,6), "unit", 6.0);
+        FridgeItem sugar = new FridgeItem(4, 4, LocalDate.of(2026, 12,5), "g", 500.0);
+        List<FridgeItem> fridge = new ArrayList<>();
+        fridge.add(milk);
+        fridge.add(flour);
+        fridge.add(egg);
+        fridge.add(sugar);
+
+        List<Recipe> recipes = new ArrayList<>();
+        List<RecipeIngredient> cakeIngredient = new ArrayList<>();
+        RecipeIngredient myMilk = new RecipeIngredient(1, 250.0, "mL");
+        RecipeIngredient myFlour = new RecipeIngredient(2, 100.0, "g");
+        RecipeIngredient myEgg = new RecipeIngredient(3, 5.0, "unit");
+        RecipeIngredient mySugar = new RecipeIngredient(4, 350.0, "g");
+        cakeIngredient.add(myEgg);
+        cakeIngredient.add(myFlour);
+        cakeIngredient.add(mySugar);
+        cakeIngredient.add(myMilk);
+        Recipe cake = new Recipe("cake", 10, cakeIngredient);
+        recipes.add(cake);
+        RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
+        assertEquals(0, suggestor.evaluateAll().getFirst().missingIngredients().size());
+        assertEquals(10.0, suggestor.evaluateAll().getFirst().score());
+    }
+
+    @Test
+    public void expiredItemBeforeNonExpired() {
+        List<FridgeItem> fridge = new ArrayList<>();
+        FridgeItem milk = new FridgeItem(1, 1, LocalDate.of(2025, 12, 7), "mL", 500.0);
+        FridgeItem flour = new FridgeItem(2, 2, LocalDate.of(2026,12,6), "g", 150.0);
+        FridgeItem egg = new FridgeItem(3,3,LocalDate.of(2026,12,6), "unit", 6.0);
+        fridge.add(milk);
+        fridge.add(flour);
+        fridge.add(egg);
+
+        List<Recipe> recipes = new ArrayList<>();
+        List<RecipeIngredient> cakeIngredient = new ArrayList<>();
+        RecipeIngredient myMilk = new RecipeIngredient(1, 250.0, "mL");
+        RecipeIngredient myFlour = new RecipeIngredient(2, 100.0, "g");
+        RecipeIngredient myEgg = new RecipeIngredient(3, 5.0, "unit");
+        cakeIngredient.add(myMilk);
+        cakeIngredient.add(myFlour);
+        cakeIngredient.add(myEgg);
+
+        Recipe cake = new Recipe("cake", 10, cakeIngredient);
+        recipes.add(cake);
+        RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
+        assertEquals(1, suggestor.evaluateAll().getFirst().missingIngredients().size());
+        assertEquals(6.666666666666666, suggestor.evaluateAll().getFirst().score());
+    }
+
+    @Test
+    public void almostExpireButWrongUnit() {
+        List<FridgeItem> fridge = new ArrayList<>();
+        FridgeItem milk = new FridgeItem(1, 1, LocalDate.of(2026, 12, 7), "mL", 500.0);
+        FridgeItem flour = new FridgeItem(2, 2, LocalDate.of(2026,12,6), "g", 150.0);
+        FridgeItem egg = new FridgeItem(3,3,LocalDate.of(2026,12,6), "unit", 6.0);
+        fridge.add(milk);
+        fridge.add(flour);
+        fridge.add(egg);
+
+        List<Recipe> recipes = new ArrayList<>();
+        List<RecipeIngredient> cakeIngredient = new ArrayList<>();
+        RecipeIngredient myMilk = new RecipeIngredient(1, 250.0, "mL");
+        RecipeIngredient myFlour = new RecipeIngredient(2, 100.0, "g");
+        RecipeIngredient myEgg = new RecipeIngredient(3, 1.0, "dozen");
+        cakeIngredient.add(myMilk);
+        cakeIngredient.add(myFlour);
+        cakeIngredient.add(myEgg);
+
+        Recipe cake = new Recipe("cake", 10, cakeIngredient);
+        recipes.add(cake);
+        RecipeSuggestor suggestor = new RecipeSuggestor(recipes, fridge, testTime);
+        assertEquals(1, suggestor.evaluateAll().getFirst().missingIngredients().size());
+        assertEquals(6.666666666666666, suggestor.evaluateAll().getFirst().score());
     }
 }
