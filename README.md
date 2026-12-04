@@ -10,6 +10,8 @@ The fridge will automatically suggest the user what is the possible and best rec
 - Created great amount of tests cases to test the methods.
 - View stored items in a `TableView` with automatic refresh after changes.
 - Switch between **Add** and **Delete** modes to remove selected items from the fridge.
+- Added a new way to remove (adjust) a dish partially by its amount.
+- Integrated AI such that: Paste in a recipe (as text), and the AI will return the dish name and a structured list of ingredients, pre-filled into a recipe form to edit and save.
 
 ## Tech Stack
 - **Language:** Java (JDK 26)
@@ -20,6 +22,10 @@ The fridge will automatically suggest the user what is the possible and best rec
 ## Project Structure
 - `fridge/` — Domain models (`Food`, `FridgeItem`, `FoodInformation`, `Unit`), database setup, configuration loader, and repositories (`FoodRepository`, `FridgeItemRepository`).
 - `ui/` — JavaFX application (`FridgeApplication`) and UI layout/event handling.
+
+# Acknowledgement
+- Backends have been implemented mostly by me, from linking PostGreSQL to Java using JDBC to logic, and creating table's structure.
+- Frontends have been implemented with the help of AI, with the logic provided mostly by me.
 
 ## Setup & Running
 1. Ensure PostgreSQL is running and create a database for the application.
