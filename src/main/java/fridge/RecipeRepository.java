@@ -75,7 +75,7 @@ public class RecipeRepository {
                         pss.setInt(1, id);
                         pss.setInt(2, ingredient.getFoodId());
                         pss.setDouble(3, ingredient.getQuantity());
-                        pss.setString(4, ingredient.getUnit());
+                        pss.setString(4, ingredient.getUnit().name());
                         pss.executeUpdate();
                     }
                 }
@@ -104,7 +104,18 @@ public class RecipeRepository {
                                 Integer ingredientId = set.getInt("ingredient_id");
                                 Double ingredientQuantity = set.getDouble("quantity");
                                 String ingredientUnit = set.getString("unit");
-                                RecipeIngredient ingredient = new RecipeIngredient(ingredientId, ingredientQuantity, ingredientUnit);
+                                Unit unit = (ingredientUnit != null)
+                                        ? switch (ingredientUnit.toLowerCase().trim()) {
+                                    case "ml" -> Unit.ML;
+                                    case "l" -> Unit.L;
+                                    case "kg" -> Unit.KG;
+                                    case "g" -> Unit.G;
+                                    case "mg" -> Unit.MG;
+                                    case "unit" -> Unit.UNIT;
+                                    default -> Unit.DOZEN;
+                                }
+                                        : null;
+                                RecipeIngredient ingredient = new RecipeIngredient(ingredientId, ingredientQuantity, unit);
                                 recipe.addIngredient(ingredient);
                                 recipes.put(recipeId, recipe);
                             }
@@ -113,8 +124,19 @@ public class RecipeRepository {
                             List<RecipeIngredient> ingredients = new ArrayList<>();
                             Integer ingredientId = set.getInt("ingredient_id");
                             String ingredientUnit = set.getString("unit");
+                            Unit unit = (ingredientUnit != null)
+                                    ? switch (ingredientUnit.toLowerCase().trim()) {
+                                case "ml" -> Unit.ML;
+                                case "l" -> Unit.L;
+                                case "kg" -> Unit.KG;
+                                case "g" -> Unit.G;
+                                case "mg" -> Unit.MG;
+                                case "unit" -> Unit.UNIT;
+                                default -> Unit.DOZEN;
+                            }
+                                    : null;
                             Double ingredientQuantity = set.getDouble("quantity");
-                            RecipeIngredient ingredient = new RecipeIngredient(ingredientId, ingredientQuantity, ingredientUnit);
+                            RecipeIngredient ingredient = new RecipeIngredient(ingredientId, ingredientQuantity, unit);
                             if(set.getObject("ingredient_id", Integer.class) != null) {
                                 ingredients.add(ingredient);
                             }

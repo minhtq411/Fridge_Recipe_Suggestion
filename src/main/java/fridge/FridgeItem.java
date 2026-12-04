@@ -8,10 +8,10 @@ public class FridgeItem {
     private Integer item_id;
     private Integer food_id;
     private LocalDate expiry_date;
-    private String unit;
+    private Unit unit;
     private Double quantity;
 
-    public FridgeItem(Integer item_id, Integer food_id, LocalDate expiry_date, String unit, Double quantity) {
+    public FridgeItem(Integer item_id, Integer food_id, LocalDate expiry_date, Unit unit, Double quantity) {
         this.item_id = item_id;
         this.food_id = food_id;
         this.expiry_date = expiry_date;
@@ -31,7 +31,7 @@ public class FridgeItem {
         return expiry_date;
     }
 
-    public String showUnit() {
+    public Unit showUnit() {
         return unit;
     }
 

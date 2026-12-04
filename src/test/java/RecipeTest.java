@@ -80,9 +80,9 @@ public class RecipeTest {
         foodRepo.addItem(oneB);
         foodRepo.addItem(twoA);
         List<Food> foodList = foodRepo.showItem();
-        RecipeIngredient ingredient1a = new RecipeIngredient(foodList.getFirst().getFoodId(), 55.0, "mL");
-        RecipeIngredient ingredient1b = new RecipeIngredient(foodList.get(1).getFoodId(), 1.0, "dozen");
-        RecipeIngredient ingredient2a = new RecipeIngredient(foodList.getLast().getFoodId(), 2.0, "bottle");
+        RecipeIngredient ingredient1a = new RecipeIngredient(foodList.getFirst().getFoodId(), 55.0, Unit.ML);
+        RecipeIngredient ingredient1b = new RecipeIngredient(foodList.get(1).getFoodId(), 1.0, Unit.DOZEN);
+        RecipeIngredient ingredient2a = new RecipeIngredient(foodList.getLast().getFoodId(), 2.0, Unit.UNIT);
         List<RecipeIngredient> wineGlassList = new ArrayList<>();
         wineGlassList.add(ingredient2a);
         List<RecipeIngredient> milkBottleList = new ArrayList<>();
@@ -121,8 +121,8 @@ public class RecipeTest {
         Food validFood2 = new Food(null, "apple");
         foodRepo.addItem(validFood1);
         foodRepo.addItem(validFood2);
-        RecipeIngredient correct = new RecipeIngredient(foodRepo.showItem().getFirst().getFoodId(), 6.0, "units");
-        RecipeIngredient fake = new RecipeIngredient(99, 4.0, "units");
+        RecipeIngredient correct = new RecipeIngredient(foodRepo.showItem().getFirst().getFoodId(), 6.0, Unit.UNIT);
+        RecipeIngredient fake = new RecipeIngredient(99, 4.0, Unit.UNIT);
         List<RecipeIngredient> ingredients = new ArrayList<>();
         ingredients.add(correct);
         ingredients.add(fake);

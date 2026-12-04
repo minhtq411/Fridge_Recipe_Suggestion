@@ -16,4 +16,9 @@ public class Food {
     public String getFoodName() {
         return name;
     }
+
+    @Override
+    public String toString() {
+        return name;
+    }
 }

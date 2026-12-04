@@ -1,0 +1,472 @@
+package ui;
+
+import fridge.*;
+import javafx.application.Application;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.geometry.Insets;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+public class FridgeApplication extends Application {
+    private FridgeItemRepository fridgeRepo;
+    private FoodRepository foodRepo;
+    private RecipeRepository recipeRepo;
+    private TableView<FoodInformation> table;
+    private final ComboBox<String> foodBox = new ComboBox<>();
+    private final ObservableList<SavedRecipe> savedRecipes = FXCollections.observableArrayList();
+
+    private record RecipeIngredientInput(double quantity, Unit unit, String name) {
+        @Override
+        public String toString() {
+            return quantity + " " + unit + " " + name;
+        }
+    }
+
+    private record SavedRecipe(Integer recipeId, String title, List<RecipeIngredientInput> ingredients) {
+        @Override
+        public String toString() {
+            return title + " (" + ingredients.size() + " ingredients)";
+        }
+    }
+
+    @Override
+    public void start(Stage stage) {
+
+        table = new TableView<>();
+
+        TableColumn<FoodInformation, String> nameCol = new TableColumn<>("Food");
+        nameCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().foodName()));
+
+        TableColumn<FoodInformation, String> amountCol = new TableColumn<>("Quantity");
+        amountCol.setCellValueFactory(c -> new SimpleStringProperty(String.valueOf(c.getValue().amount())));
+
+        TableColumn<FoodInformation, String> unitCol = new TableColumn<>("Unit");
+        unitCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().unit().toString()));
+
+        TableColumn<FoodInformation, String> expiryCol = new TableColumn<>("Expiry date");
+        expiryCol.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().expiryDate().toString()));
+
+        table.getColumns().addAll(nameCol, amountCol, unitCol, expiryCol);
+
+        // create database
+        loadData();
+
+        TextField quantityField = new TextField();
+        quantityField.setPromptText("Quantity");
+        ComboBox<Unit> unitBox = new ComboBox<>();
+        unitBox.getItems().setAll(Unit.values());
+        DatePicker expiryPicker = new DatePicker();
+        Button addButton = new Button("Add");
+
+        foodBox.setEditable(true);
+        foodBox.setPromptText("Food");
+        unitBox.setPromptText("Unit");
+        quantityField.setPromptText("Quantity");
+        expiryPicker.setPromptText("Expiry date");
+
+        HBox form = new HBox(8, foodBox, quantityField, unitBox, expiryPicker, addButton);
+        form.setPadding(new Insets(8));
+
+        BorderPane root = new BorderPane(table);
+        root.setBottom(form);
+
+        stage.setTitle("Fridge Management Application");
+        SuggestionPane suggestionPane = new SuggestionPane(fridgeRepo, foodRepo, recipeRepo);
+
+        Tab fridgeTab = new Tab("Fridge", root);
+        Tab suggestionTab = new Tab("Suggestions", suggestionPane);
+        suggestionTab.setOnSelectionChanged(e -> {
+            if (suggestionTab.isSelected()) {
+                suggestionPane.refresh();
+            }
+        });
+
+        TabPane tabs = new TabPane(fridgeTab, suggestionTab);
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        stage.setScene(new Scene(tabs, 760, 620));        stage.show();
+
+        // add item to the fridge
+        addButton.setOnAction(e -> {
+            String name = foodBox.getEditor().getText().trim();
+            Unit unit = unitBox.getValue();
+            LocalDate expiry = expiryPicker.getValue();
+            if (name.isEmpty() || unit == null || expiry == null) {
+                showError("Please fill in every field");
+                return;
+            }
+            try {
+                double quantity = Double.parseDouble(quantityField.getText().trim());
+                if (!Double.isFinite(quantity) || quantity <= 0) {
+                    showError("Quantity must be a positive number");
+                    return;
+                }
+                Food food = findFood(name);
+                if (food == null) {
+                    foodRepo.addItem(new Food(null, name));
+                    food = findFood(name);
+                }
+                assert food != null;
+                fridgeRepo.addItem(new FridgeItem(null, food.getFoodId(), expiry, unit, quantity));
+                refreshTable();
+                refreshFoods();
+                foodBox.setValue(null);
+                foodBox.getEditor().clear();
+                quantityField.clear();
+            } catch (NumberFormatException ex) {
+                showError("Quantity must be a number");
+            } catch (Exception ex) {
+                showError(ex.toString());
+            }
+        });
+
+        // Add food
+        TextField foodNameField = new TextField();
+        foodNameField.setPromptText("New food name");
+        Button addFoodButton = new Button("Add food");
+        addFoodButton.setOnAction(e -> {
+            String name = foodNameField.getText().trim();
+            if (name.isEmpty()) {
+                showError("Food name can't be empty");
+                return;
+            }
+            try {
+                foodRepo.addItem(new Food(null, name));
+                foodNameField.clear();
+                refreshFoods();
+            } catch (Exception ex) {
+                showError(ex.toString());
+            }
+        });
+
+        HBox foodForm = new HBox(8, foodNameField, addFoodButton);
+        foodForm.setPadding(new Insets(8));
+
+        // add / delete
+        ToggleGroup modeGroup = new ToggleGroup();
+        ToggleButton addModeBtn = new ToggleButton("Add");
+        ToggleButton deleteModeBtn = new ToggleButton("Delete");
+        addModeBtn.setToggleGroup(modeGroup);
+        deleteModeBtn.setToggleGroup(modeGroup);
+        addModeBtn.setSelected(true);
+
+        HBox modeBar = new HBox(8, addModeBtn, deleteModeBtn);
+        modeBar.setPadding(new Insets(8, 8, 0, 8));
+
+        VBox addPanel = new VBox(foodForm, form);
+
+        // delete picked item on tableview
+        Label selectedLabel = new Label("Select a row in the table to delete");
+        Button confirmDeleteBtn = new Button("Delete selected");
+        confirmDeleteBtn.setOnAction(e -> {
+            FoodInformation selected = table.getSelectionModel().getSelectedItem();
+            if (selected == null) {
+                showError("Please select an item to delete");
+                return;
+            }
+            try {
+                fridgeRepo.deleteItem(selected.itemId());
+                refreshTable();
+                selectedLabel.setText("Select a row in the table to delete");
+            } catch (Exception ex) {
+                showError(ex.toString());
+            }
+        });
+
+        // Cập nhật label mô tả mỗi khi người dùng chọn một dòng khác trên bảng
+        table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal != null) {
+                selectedLabel.setText("Selected: " + newVal.foodName() + " (" + newVal.amount() + " " + newVal.unit() + ")");
+            } else {
+                selectedLabel.setText("Select a row in the table to delete");
+            }
+        });
+
+        HBox deletePanel = new HBox(12, selectedLabel, confirmDeleteBtn);
+        deletePanel.setPadding(new Insets(8));
+
+        StackPane modeContent = new StackPane(addPanel);
+
+        addModeBtn.setOnAction(e -> {
+            addModeBtn.setSelected(true);
+            modeContent.getChildren().setAll(addPanel);
+        });
+
+        deleteModeBtn.setOnAction(e -> {
+            deleteModeBtn.setSelected(true);
+            modeContent.getChildren().setAll(deletePanel);
+        });
+
+        // Add / remove recipes
+        ToggleGroup recipeModeGroup = new ToggleGroup();
+        ToggleButton addRecipeModeBtn = new ToggleButton("Add Recipe");
+        ToggleButton removeRecipeModeBtn = new ToggleButton("Remove Recipe");
+        addRecipeModeBtn.setToggleGroup(recipeModeGroup);
+        removeRecipeModeBtn.setToggleGroup(recipeModeGroup);
+        addRecipeModeBtn.setSelected(true);
+
+        HBox recipeModeBar = new HBox(8, addRecipeModeBtn, removeRecipeModeBtn);
+        recipeModeBar.setPadding(new Insets(8, 8, 0, 8));
+
+        TextField recipeName = new TextField();
+        recipeName.setPromptText("Recipe name");
+
+        // Input ingredients for recipe
+        TextField ingQtyField = new TextField();
+        ingQtyField.setPromptText("Quantity");
+        ingQtyField.setPrefWidth(80);
+
+        ComboBox<Unit> ingUnitBox = new ComboBox<>();
+        ingUnitBox.getItems().setAll(Unit.values());
+        ingUnitBox.setPromptText("Unit");
+
+        TextField ingNameField = new TextField();
+        ingNameField.setPromptText("Ingredient name");
+
+        Button addIngredientBtn = new Button("Add ingredient");
+        HBox ingredientRow = new HBox(8, ingQtyField, ingUnitBox, ingNameField, addIngredientBtn);
+
+        // Create temporary list to contain ingredients before adding recipe
+        ObservableList<RecipeIngredientInput> ingredients = FXCollections.observableArrayList();
+        ListView<RecipeIngredientInput> ingredientList = new ListView<>(ingredients);
+        ingredientList.setPrefHeight(75);
+
+        Button addButtonRecipe = new Button("Add");
+
+        // Add ingredient to recipe list
+        addIngredientBtn.setOnAction(e -> {
+            String ingName = ingNameField.getText().trim();
+            Unit ingUnit = ingUnitBox.getValue();
+            if (ingName.isEmpty() || ingUnit == null) {
+                showError("Please fill in ingredient quantity, unit, and name");
+                return;
+            }
+            try {
+                double qty = Double.parseDouble(ingQtyField.getText().trim());
+                if (!Double.isFinite(qty) || qty <= 0) {
+                    showError("Ingredient quantity must be a positive number");
+                    return;
+                }
+                for (RecipeIngredientInput existing : ingredients) {
+                    if (existing.name().equalsIgnoreCase(ingName)) {
+                        showError("This ingredient is already in the recipe");
+                        return;
+                    }
+                }
+
+                ingredients.add(new RecipeIngredientInput(qty, ingUnit, ingName));
+                ingQtyField.clear();
+                ingUnitBox.setValue(null);
+                ingNameField.clear();
+            } catch (NumberFormatException ex) {
+                showError("Ingredient quantity must be a number");
+            }
+        });
+
+        ListView<SavedRecipe> recipeListView = new ListView<>(savedRecipes);
+        recipeListView.setPrefHeight(75);
+
+        // Double click to pop-up recipe ingredients
+        recipeListView.setOnMouseClicked(event -> {
+            if (event.getClickCount() == 2) {
+                SavedRecipe selected = recipeListView.getSelectionModel().getSelectedItem();
+                if (selected != null) {
+                    showRecipeIngredientsPopup(selected);
+                }
+            }
+        });
+
+        // Create new recipe
+        addButtonRecipe.setOnAction(e -> {
+            String name = recipeName.getText().trim();
+            if (name.isEmpty()) {
+                showError("Recipe name can't be empty");
+                return;
+            }
+            if (ingredients.isEmpty()) {
+                showError("Please add at least one ingredient");
+                return;
+            }
+            try {
+                List<RecipeIngredient> list = new ArrayList<>();
+                for (RecipeIngredientInput input : ingredients) {
+                    Food food = getOrCreateFood(input.name());
+                    list.add(new RecipeIngredient(food.getFoodId(), input.quantity(), input.unit()));
+                }
+                recipeRepo.addItem(new Recipe(name, null, list));
+                refreshFoods();
+                refreshRecipes();
+                recipeName.clear();
+                ingredients.clear();
+            } catch (Exception ex) {
+                showError(ex.toString());
+            }
+        });
+
+        VBox addRecipePanel = new VBox(8, recipeName, ingredientRow, ingredientList, addButtonRecipe);
+        addRecipePanel.setPadding(new Insets(8));
+
+        // Delete the chosen recipe
+        Button removeRecipeBtn = new Button("Remove selected recipe");
+        removeRecipeBtn.setOnAction(e -> {
+            SavedRecipe selected = recipeListView.getSelectionModel().getSelectedItem();
+            if (selected == null) {
+                showError("Please select a recipe to remove");
+                return;
+            }
+            try {
+                recipeRepo.deleteItem(selected.recipeId());
+                refreshRecipes();
+            } catch (Exception ex) {
+                showError(ex.toString());
+            }
+        });
+
+        // Show pop-up to show ingredient
+        Button viewIngredientsBtn = new Button("View ingredients");
+        viewIngredientsBtn.setOnAction(e -> {
+            SavedRecipe selected = recipeListView.getSelectionModel().getSelectedItem();
+            if (selected == null) {
+                showError("Please select a recipe first");
+                return;
+            }
+            showRecipeIngredientsPopup(selected);
+        });
+
+        HBox removeRecipeActions = new HBox(8, removeRecipeBtn, viewIngredientsBtn);
+        VBox removeRecipePanel = new VBox(8, recipeListView, removeRecipeActions);
+        removeRecipePanel.setPadding(new Insets(8));
+
+        // Delete partial ingredients
+
+        // Use recipe and then make changes to the ingredients
+
+
+        // change form between add recipe and remove recipe
+        StackPane recipeModeContent = new StackPane(addRecipePanel);
+
+        addRecipeModeBtn.setOnAction(e -> {
+            addRecipeModeBtn.setSelected(true);
+            recipeModeContent.getChildren().setAll(addRecipePanel);
+        });
+
+        removeRecipeModeBtn.setOnAction(e -> {
+            removeRecipeModeBtn.setSelected(true);
+            recipeModeContent.getChildren().setAll(removeRecipePanel);
+        });
+
+        ScrollPane recipeScroll = new ScrollPane(recipeModeContent);
+        recipeScroll.setFitToWidth(true);
+        recipeScroll.setPrefViewportHeight(140);
+
+        VBox recipeSection = new VBox(4, recipeModeBar, recipeScroll);
+
+        root.setBottom(new VBox(8, modeBar, modeContent, new Separator(), recipeSection));
+    }
+
+    // Show pop-up alert table for listing ingredients
+    private void showRecipeIngredientsPopup(SavedRecipe recipe) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("Recipe Ingredients");
+        alert.setHeaderText(recipe.title());
+
+        ListView<String> popupList = new ListView<>();
+        for (RecipeIngredientInput ing : recipe.ingredients()) {
+            popupList.getItems().add("• " + ing.quantity() + " " + ing.unit() + " " + ing.name());
+        }
+        popupList.setPrefHeight(160);
+        popupList.setPrefWidth(300);
+
+        alert.getDialogPane().setContent(popupList);
+        alert.showAndWait();
+    }
+
+    // Refresh all rows in tableview from database
+    private void refreshTable() throws SQLException {
+        table.getItems().setAll(fridgeRepo.getFoodInformation());
+    }
+
+    // Reload food suggestion list for combobox
+    private void refreshFoods() throws SQLException {
+        List<String> names = new ArrayList<>();
+        for (Food f : foodRepo.showItem()) {
+            names.add(f.getFoodName());
+        }
+        foodBox.getItems().setAll(names);
+    }
+
+    // Finding food
+    private Food findFood(String name) throws SQLException {
+        for (Food f : foodRepo.showItem()) {
+            if (f.getFoodName().equalsIgnoreCase(name)) {
+                return f;
+            }
+        }
+        return null;
+    }
+
+    private Food getOrCreateFood(String name) throws SQLException {
+        Food food = findFood(name);
+        if (food == null) {
+            foodRepo.addItem(new Food(null, name));
+            food = findFood(name);
+        }
+        return food;
+    }
+
+    private void refreshRecipes() throws SQLException {
+        Map<Integer, String> foodNames = new HashMap<>();
+        for (Food f : foodRepo.showItem()) {
+            foodNames.put(f.getFoodId(), f.getFoodName());
+        }
+
+        List<SavedRecipe> loaded = new ArrayList<>();
+        for (Recipe recipe : recipeRepo.showItem()) {
+            List<RecipeIngredientInput> inputs = new ArrayList<>();
+            for (RecipeIngredient ing : recipe.getIngredients()) {
+                String foodName = foodNames.getOrDefault(ing.getFoodId(), "?");
+                inputs.add(new RecipeIngredientInput(ing.getQuantity(), ing.getUnit(), foodName));
+            }
+            loaded.add(new SavedRecipe(recipe.getRecipeId(), recipe.getRecipeName(), inputs));
+        }
+        savedRecipes.setAll(loaded);
+    }
+
+    // Read config and ensure schema exists, create repository and load input data
+    private void loadData() {
+        try {
+            Config config = Config.load();
+            try (Connection connection = DriverManager.getConnection(config.url(), config.user(), config.password())) {
+                Database.createTable(connection);
+            }
+            foodRepo = new FoodRepository(config.url(), config.password(), config.user());
+            fridgeRepo = new FridgeItemRepository(config.url(), config.password(), config.user());
+            recipeRepo = new RecipeRepository(config.url(), config.password(), config.user());
+            refreshFoods();
+            refreshTable();
+            refreshRecipes();
+        } catch (Exception e) {
+            new Alert(Alert.AlertType.ERROR, e.getMessage()).showAndWait();
+        }
+    }
+
+    // helper to show error
+    private void showError(String message) {
+        new Alert(Alert.AlertType.ERROR, message).showAndWait();
+    }
+}

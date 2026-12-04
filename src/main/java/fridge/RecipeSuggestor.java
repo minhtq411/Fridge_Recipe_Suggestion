@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 
 public class RecipeSuggestor {
@@ -29,14 +28,14 @@ public class RecipeSuggestor {
         return new ArrayList<>(availableFood);
     }
 
-    private record FoodKey(int foodId, String unit) {}
+    private record FoodKey(int foodId, Unit unit) {}
 
     public List<RecipeDetail> evaluateAll() {
-        // Set to contain almost expire item
-        HashSet<FoodKey> nearExpiryKeys = new HashSet<>();
+        // Hash map to contain almost expire item and their amount
+        HashMap<FoodKey, Double> nearExpiryMap = new HashMap<>();
 
         // Collect and combine similar ingredients into each line
-        HashMap<Integer, HashMap<String, Double>> ingredients = new HashMap<>();
+        HashMap<Integer, HashMap<Unit, Double>> ingredients = new HashMap<>();
         for(FridgeItem food : availableFood) {
             int foodId = food.showFoodId();
             // Check if expiry date is before today to ignore
@@ -47,11 +46,19 @@ public class RecipeSuggestor {
             // Check if there is any ingredient nearly expire (at most 2 days)
             long daysUntilExpiry = ChronoUnit.DAYS.between(today, food.showExpiry());
             if (daysUntilExpiry >= 0 && daysUntilExpiry <= NEAR_EXPIRY_DAYS) {
-                nearExpiryKeys.add(new FoodKey(food.showFoodId(), food.showUnit()));
+                double quantity = food.showQuantity();
+                FoodKey key = new FoodKey(food.showFoodId(), food.showUnit());
+                if(nearExpiryMap.containsKey(key)) {
+                    double myQuantity = nearExpiryMap.get(key);
+                    myQuantity += quantity;
+                    nearExpiryMap.put(key, myQuantity);
+                } else {
+                    nearExpiryMap.put(key, quantity);
+                }
             }
             if(ingredients.containsKey(foodId)) {
-                HashMap<String, Double> quantityUnit = ingredients.get(foodId);
-                String unit = food.showUnit();
+                HashMap<Unit, Double> quantityUnit = ingredients.get(foodId);
+                Unit unit = food.showUnit();
                 if(!quantityUnit.containsKey(unit)) {
                     quantityUnit.put(unit, food.showQuantity());
                 } else {
@@ -60,7 +67,7 @@ public class RecipeSuggestor {
                     quantityUnit.put(unit, quantity);
                 }
             } else {
-                HashMap<String, Double> quantityUnit = new HashMap<>();
+                HashMap<Unit, Double> quantityUnit = new HashMap<>();
                 quantityUnit.put(food.showUnit(), food.showQuantity());
                 ingredients.put(foodId, quantityUnit);
             }
@@ -70,35 +77,43 @@ public class RecipeSuggestor {
         // Iterate through recipe's ingredient and find all their missing ingredients
         List<RecipeDetail> recipeDetails = new ArrayList<>();
         for(Recipe recipe : availableRecipes) {
-            int nearExpiryCount = 0;
+            double nearExpiryCount = 0.0;
             List<RecipeIngredient> neededIngredient = recipe.getIngredients();
             List<RecipeIngredient> missingIngredients = new ArrayList<>();
             for(RecipeIngredient ingredient : neededIngredient) {
                 // Check if any of the ingredient in the recipe in those existed almost expire items
                 FoodKey key = new FoodKey(ingredient.getFoodId(), ingredient.getUnit());
-                if (nearExpiryKeys.contains(key)) {
-                    nearExpiryCount++;
+                if (nearExpiryMap.containsKey(key)) {
+                    double almostExpireQuantity = nearExpiryMap.get(key);
+                    double ratio;
+                    if(almostExpireQuantity == 0) {
+                        ratio = 0.0;
+                    } else {
+                        ratio = Math.min(almostExpireQuantity, ingredient.getQuantity()) / almostExpireQuantity;
+                    }
+
+                    nearExpiryCount += ratio;
                 }
                 int ingredientId = ingredient.getFoodId();
                 if(ingredients.containsKey(ingredientId)) {
-                    HashMap<String, Double> quantityUnit = ingredients.get(ingredientId);
+                    HashMap<Unit, Double> quantityUnit = ingredients.get(ingredientId);
                     if(quantityUnit.containsKey(ingredient.getUnit())) {
                         Double quantity = quantityUnit.get(ingredient.getUnit());
                         if(quantity - ingredient.getQuantity() < 0) {
                             Double missingQuantity = Math.abs(quantity - ingredient.getQuantity());
-                            String unit = ingredient.getUnit();
+                            Unit unit = ingredient.getUnit();
                             RecipeIngredient missed = new RecipeIngredient(ingredientId, missingQuantity, unit);
                             missingIngredients.add(missed);
                         }
                     } else {
                         Double quantity = ingredient.getQuantity();
-                        String unit = ingredient.getUnit();
+                        Unit unit = ingredient.getUnit();
                         RecipeIngredient missed = new RecipeIngredient(ingredientId, quantity, unit);
                         missingIngredients.add(missed);
                     }
                 } else {
                     Double quantity = ingredient.getQuantity();
-                    String unit = ingredient.getUnit();
+                    Unit unit = ingredient.getUnit();
                     RecipeIngredient missed = new RecipeIngredient(ingredientId, quantity, unit);
                     missingIngredients.add(missed);
                 }
@@ -113,7 +128,7 @@ public class RecipeSuggestor {
     }
 
     // TODO: Calculate score
-    public static double calculateScore(int totalIngredients, int missingCount, int nearExpiryCount) throws IllegalArgumentException {
+    public static double calculateScore(int totalIngredients, int missingCount, double nearExpiryCount) throws IllegalArgumentException {
         double bonus = 0.0;
         double base = 0.0;
 
