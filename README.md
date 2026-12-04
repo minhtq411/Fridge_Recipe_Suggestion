@@ -24,8 +24,8 @@ The fridge will automatically suggest the user what is the possible and best rec
 - `ui/` — JavaFX application (`FridgeApplication`) and UI layout/event handling.
 
 # Acknowledgement
-- Backends have been implemented mostly by me, from linking PostGreSQL to Java using JDBC to logic, and creating table's structure.
-- Frontends have been implemented with the help of AI, with the logic provided mostly by me.
+- I designed the database schema and wrote the data layer (JDBC repositories, transactions), the recipe suggestion algorithm and the test suite myself, and made the design decisions (scoring rules, unit handling, near-expiry bonus). I used an AI assistant (Claude) as a reviewer and tutor: it pointed out bugs, suggested options and explained concepts, while I wrote and tested the code.
+- I have not studied JavaFX yet, so most of the user interface code was written by an AI assistant (Claude) from my requirements and logic. I designed the screens and behaviour, and  extended and adapted parts of it myself.
 
 ## Setup & Running
 1. Ensure PostgreSQL is running and create a database for the application.
