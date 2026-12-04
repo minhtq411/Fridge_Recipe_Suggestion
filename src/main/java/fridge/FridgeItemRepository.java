@@ -76,6 +76,23 @@ public class FridgeItemRepository {
         return list;
     }
 
+    // Update item in the fridge
+    public void updateQuantity(int itemId, double newQuantity) throws SQLException {
+        String update = """
+                UPDATE Fridge_Item
+                SET quantity = ?
+                WHERE item_id = ?""";
+        try(Connection connection = DriverManager.getConnection(url, username, password)) {
+            try(PreparedStatement ps = connection.prepareStatement(update)) {
+                ps.setDouble(1, newQuantity);
+                ps.setInt(2, itemId);
+                ps.executeUpdate();
+            }
+        }
+    }
+
+
+
     // Return fridge item linked food items
     public List<FoodInformation> getFoodInformation() throws SQLException {
         List<FoodInformation> lst = new ArrayList<>();

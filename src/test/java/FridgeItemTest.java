@@ -101,4 +101,12 @@ public class FridgeItemTest {
         assertEquals(Unit.ML, lst.getLast().unit());
         assertEquals(200.0, lst.getLast().amount());
     }
+
+    @Test
+    public void updateItemInFridge() throws SQLException {
+        FridgeItem item2 = new FridgeItem(null, 2, LocalDate.of(2027, 3, 4), Unit.ML, 200.0);
+        fridgeRepo.addItem(item2);
+        fridgeRepo.updateQuantity(1, 100.0);
+        assertEquals(100.0, fridgeRepo.showItems().getFirst().showQuantity());
+    }
 }

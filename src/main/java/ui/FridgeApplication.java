@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 public class FridgeApplication extends Application {
+    private static final double EPSILON = 0.00001;
     private FridgeItemRepository fridgeRepo;
     private FoodRepository foodRepo;
     private RecipeRepository recipeRepo;
@@ -146,6 +147,10 @@ public class FridgeApplication extends Application {
                 return;
             }
             try {
+                if (findFood(name) != null) {
+                    showError("This food already exists");
+                    return;
+                }
                 foodRepo.addItem(new Food(null, name));
                 foodNameField.clear();
                 refreshFoods();
@@ -188,7 +193,7 @@ public class FridgeApplication extends Application {
             }
         });
 
-        // Cập nhật label mô tả mỗi khi người dùng chọn một dòng khác trên bảng
+        // Update description label when client pick another row on the table
         table.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
                 selectedLabel.setText("Selected: " + newVal.foodName() + " (" + newVal.amount() + " " + newVal.unit() + ")");
@@ -197,7 +202,47 @@ public class FridgeApplication extends Application {
             }
         });
 
-        HBox deletePanel = new HBox(12, selectedLabel, confirmDeleteBtn);
+        // Remove partial part of each food
+        TextField removeAmountField = new TextField();
+        removeAmountField.setPromptText("Amount to remove");
+        Button removeAmountBtn = new Button("Remove amount");
+        removeAmountBtn.setOnAction(e -> {
+            FoodInformation selected = table.getSelectionModel().getSelectedItem();
+            if (selected == null) {
+                showError("Please select an item first");
+                return;
+            }
+            try {
+                double removed = Double.parseDouble(removeAmountField.getText().trim());
+                if (!Double.isFinite(removed) || removed <= 0) {
+                    showError("Amount must be a positive number");
+                    return;
+                }
+                double remaining = selected.amount() - removed;
+                if (remaining < -EPSILON) {
+                    showError("Only " + selected.amount() + " " + selected.unit() + " available");
+                    return;
+                }
+                if (remaining <= EPSILON) {
+                    fridgeRepo.deleteItem(selected.itemId());
+                } else {
+                    fridgeRepo.updateQuantity(selected.itemId(), remaining);
+                }
+                removeAmountField.clear();
+                refreshTable();
+            } catch (NumberFormatException ex) {
+                showError("Amount must be a number");
+            } catch (Exception ex) {
+                showError(ex.toString());
+            }
+        });
+
+        HBox removeAmountRow = new HBox(12, removeAmountField, removeAmountBtn);
+        removeAmountRow.setPadding(new Insets(8));
+
+        HBox deleteRow = new HBox(12, selectedLabel, confirmDeleteBtn);
+        deleteRow.setPadding(new Insets(8));
+        VBox deletePanel = new VBox(deleteRow, removeAmountRow);
         deletePanel.setPadding(new Insets(8));
 
         StackPane modeContent = new StackPane(addPanel);
