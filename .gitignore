@@ -42,3 +42,4 @@ build/
 
 ### Extra ###
 src/main/resources/config.properties
+.idea/
