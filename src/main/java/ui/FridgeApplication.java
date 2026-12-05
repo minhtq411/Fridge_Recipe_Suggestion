@@ -31,6 +31,7 @@ public class FridgeApplication extends Application {
     private TableView<FoodInformation> table;
     private final ComboBox<String> foodBox = new ComboBox<>();
     private final ObservableList<SavedRecipe> savedRecipes = FXCollections.observableArrayList();
+    private String startupError;
 
     private record RecipeIngredientInput(double quantity, Unit unit, String name) {
         @Override
@@ -66,7 +67,7 @@ public class FridgeApplication extends Application {
         table.getColumns().addAll(nameCol, amountCol, unitCol, expiryCol);
 
         // create database
-        loadData();
+        boolean loaded = loadData();
 
         TextField quantityField = new TextField();
         quantityField.setPromptText("Quantity");
@@ -100,7 +101,22 @@ public class FridgeApplication extends Application {
 
         TabPane tabs = new TabPane(fridgeTab, suggestionTab);
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        stage.setScene(new Scene(tabs, 760, 620));        stage.show();
+
+
+        BorderPane window = new BorderPane(tabs);
+        if (!loaded) {
+            tabs.setDisable(true);
+
+            Label errorLabel = new Label("Cannot connect to the database:\n" + startupError);
+            errorLabel.setWrapText(true);
+            errorLabel.setMaxWidth(Double.MAX_VALUE);   // để label giãn hết chiều ngang
+            errorLabel.setPadding(new Insets(8));
+            errorLabel.setStyle("-fx-background-color: #fdecea; -fx-text-fill: #b71c1c;");
+            window.setTop(errorLabel);
+        }
+
+        stage.setScene(new Scene(window, 760, 620));
+        stage.show();
 
         // add item to the fridge
         addButton.setOnAction(e -> {

@@ -1,6 +1,5 @@
 package fridge;
 
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Properties;
@@ -10,34 +9,20 @@ import java.util.*;
 public record Config(String url, String user, String password) {
 
     public static Config load() throws IOException {
+        Path userConfig = Path.of(System.getProperty("user.home"), ".fridgeapp", "config.properties");
+        Path localConfig = Path.of("config.properties");
+        Path path = Files.exists(userConfig) ? userConfig : localConfig;
+        if (!Files.exists(path)) {
+            throw new IOException("Config file not found. Create it at: " + userConfig);
+        }
         Properties props = new Properties();
-        List<Path> candidates = candidates();
-        boolean loaded = false;
-        for (Path p : candidates) {
-            if (Files.isRegularFile(p)) {
-                try (InputStream in = Files.newInputStream(p)) {
-                    props.load(in);
-                }
-                loaded = true;
-                break;
-            }
+        try (InputStream in = Files.newInputStream(path)) {
+            props.load(in);
         }
-        if (!loaded) {
-            try (InputStream in = Config.class.getResourceAsStream("/config.properties")) {
-                if (in == null) {
-                    throw new IOException("config.properties not found. Looked in: " + candidates);
-                }
-                props.load(in);
-            }
-        }
-
-        String url = props.getProperty("db.url");
-        String user = props.getProperty("db.user");
-        String pass = props.getProperty("db.password");
-        if (url == null || user == null || pass == null) {
-            throw new IOException("config.properties must contain db.url, db.user, db.password");
-        }
-        return new Config(url, user, pass);
+        return new Config(
+                props.getProperty("db.url"),
+                props.getProperty("db.user"),
+                props.getProperty("db.password"));
     }
 
     private static List<Path> candidates() {
