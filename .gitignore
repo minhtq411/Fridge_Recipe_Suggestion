@@ -41,5 +41,5 @@ build/
 .DS_Store
 
 ### Extra ###
-src/main/resources/config.properties
+config.properties
 .idea/
