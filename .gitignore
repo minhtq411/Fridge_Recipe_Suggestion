@@ -39,4 +39,4 @@ build/
 .DS_Store
 
 ### Extra ###
-config.properties
+src/main/resources/config.properties

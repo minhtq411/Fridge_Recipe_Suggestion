@@ -493,7 +493,7 @@ public class FridgeApplication extends Application {
     }
 
     // Read config and ensure schema exists, create repository and load input data
-    private void loadData() {
+    private boolean loadData() {
         try {
             Config config = Config.load();
             try (Connection connection = DriverManager.getConnection(config.url(), config.user(), config.password())) {
@@ -505,8 +505,11 @@ public class FridgeApplication extends Application {
             refreshFoods();
             refreshTable();
             refreshRecipes();
+            return true;
         } catch (Exception e) {
-            new Alert(Alert.AlertType.ERROR, e.getMessage()).showAndWait();
+            e.printStackTrace();
+            showError("Cannot start application:\n" + e);
+            return false;
         }
     }
 

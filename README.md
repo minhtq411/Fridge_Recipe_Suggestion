@@ -23,6 +23,13 @@ The fridge will automatically suggest the user what is the possible and best rec
 - `fridge/` — Domain models (`Food`, `FridgeItem`, `FoodInformation`, `Unit`), database setup, configuration loader, and repositories (`FoodRepository`, `FridgeItemRepository`).
 - `ui/` — JavaFX application (`FridgeApplication`) and UI layout/event handling.
 
+## Main Layers Of The Project:
+- Designing database relational schemas.
+- Data layer (classes + repositories + tests).
+- Dish recommendation algorithm (non-AI based).
+- JavaFX User Interface.
+- AI implementation.
+
 # Acknowledgement
 - I designed the database schema and wrote the data layer (JDBC repositories, transactions), the recipe suggestion algorithm and the test suite myself, and made the design decisions (scoring rules, unit handling, near-expiry bonus). I used an AI assistant (Claude) as a reviewer and tutor: it pointed out bugs, suggested options and explained concepts, while I wrote and tested the code.
 - I have not studied JavaFX yet, so most of the user interface code was written by an AI assistant (Claude) from my requirements and logic. I designed the screens and behaviour, and  extended and adapted parts of it myself.
