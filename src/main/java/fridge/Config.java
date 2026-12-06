@@ -6,7 +6,11 @@ import java.util.Properties;
 import java.nio.file.*;
 import java.util.*;
 
-public record Config(String url, String user, String password) {
+public record Config(String url, String user, String password, String aiApiKey, String aiModel) {
+
+    public boolean aiEnabled() {
+        return aiApiKey != null && !aiApiKey.isBlank();
+    }
 
     public static Config load() throws IOException {
         Path userConfig = Path.of(System.getProperty("user.home"), ".fridgeapp", "config.properties");
@@ -22,7 +26,9 @@ public record Config(String url, String user, String password) {
         return new Config(
                 props.getProperty("db.url"),
                 props.getProperty("db.user"),
-                props.getProperty("db.password"));
+                props.getProperty("db.password"),
+                props.getProperty("ai.apiKey"),
+                props.getProperty("ai.model", "gemini-3.8-flash"));
     }
 
     private static List<Path> candidates() {

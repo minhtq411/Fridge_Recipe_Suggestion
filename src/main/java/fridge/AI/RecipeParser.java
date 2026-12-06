@@ -6,5 +6,5 @@ import fridge.Recipe;
 import java.io.File;
 
 public interface RecipeParser {
-    public ParsedRecipe parsingDoc(String JSONPath) throws JsonProcessingException;
+    ParsedRecipe parse(String recipeText);
 }

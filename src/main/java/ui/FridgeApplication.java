@@ -1,18 +1,21 @@
 package ui;
 
 import fridge.*;
+import fridge.AI.GeminiRecipeParser;
+import fridge.AI.ParsedIngredient;
+import fridge.AI.ParsedRecipe;
+import fridge.AI.RecipeParser;
 import javafx.application.Application;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.*;
 import javafx.stage.Stage;
+import javafx.concurrent.Task;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -32,6 +35,7 @@ public class FridgeApplication extends Application {
     private final ComboBox<String> foodBox = new ComboBox<>();
     private final ObservableList<SavedRecipe> savedRecipes = FXCollections.observableArrayList();
     private String startupError;
+    private RecipeParser aiParser;
 
     private record RecipeIngredientInput(double quantity, Unit unit, String name) {
         @Override
@@ -44,6 +48,26 @@ public class FridgeApplication extends Application {
         @Override
         public String toString() {
             return title + " (" + ingredients.size() + " ingredients)";
+        }
+    }
+
+    private void applyParsedRecipe(ParsedRecipe parsed, TextField recipeName,
+                                   ObservableList<RecipeIngredientInput> ingredients) {
+        List<RecipeIngredientInput> filled = new ArrayList<>();
+        List<String> needManualInput = new ArrayList<>();
+        for (ParsedIngredient ing : parsed.recipeIngredientList()) {
+            if (ing.quantity() == null || ing.unit() == null) {
+                needManualInput.add(ing.ingredientName());
+            } else {
+                filled.add(new RecipeIngredientInput(ing.quantity(), ing.unit(), ing.ingredientName()));
+            }
+        }
+        recipeName.setText(parsed.recipeName());
+        ingredients.setAll(filled);
+        if (!needManualInput.isEmpty()) {
+            new Alert(Alert.AlertType.INFORMATION,
+                    "These need an amount or unit, please add them by hand: "
+                            + String.join(", ", needManualInput)).showAndWait();
         }
     }
 
@@ -379,7 +403,52 @@ public class FridgeApplication extends Application {
             }
         });
 
-        VBox addRecipePanel = new VBox(8, recipeName, ingredientRow, ingredientList, addButtonRecipe);
+        TextArea pasteArea = new TextArea();
+        pasteArea.setPromptText("Paste a recipe here, then press 'Fill from text'");
+        pasteArea.setPrefRowCount(3);
+        pasteArea.setWrapText(true);
+
+        Button fillButton = new Button("Fill from text");
+        Label aiStatus = new Label();
+        if (aiParser == null) {
+            fillButton.setDisable(true);
+            fillButton.setTooltip(new Tooltip("Add ai.apiKey to your config file to enable this"));
+        }
+
+        fillButton.setOnAction(e -> {
+            String text = pasteArea.getText();
+            if (text == null || text.isBlank()) {
+                showError("Please paste some recipe text first");
+                return;
+            }
+            fillButton.setDisable(true);
+            aiStatus.setText("Asking the AI...");
+
+            Task<ParsedRecipe> task = new Task<>() {
+                @Override
+                protected ParsedRecipe call() {
+                    return aiParser.parse(text);
+                }
+            };
+            task.setOnSucceeded(ev -> {
+                fillButton.setDisable(false);
+                aiStatus.setText("");
+                applyParsedRecipe(task.getValue(), recipeName, ingredients);
+            });
+            task.setOnFailed(ev -> {
+                fillButton.setDisable(false);
+                aiStatus.setText("");
+                Throwable error = task.getException();
+                showError(error.getMessage() != null ? error.getMessage() : error.toString());
+            });
+
+            Thread thread = new Thread(task);
+            thread.setDaemon(true);
+            thread.start();
+        });
+
+        HBox aiRow = new HBox(8, fillButton, aiStatus);
+        VBox addRecipePanel = new VBox(8, pasteArea, aiRow, recipeName, ingredientRow, ingredientList, addButtonRecipe);
         addRecipePanel.setPadding(new Insets(8));
 
         // Delete the chosen recipe
@@ -433,11 +502,12 @@ public class FridgeApplication extends Application {
 
         ScrollPane recipeScroll = new ScrollPane(recipeModeContent);
         recipeScroll.setFitToWidth(true);
-        recipeScroll.setPrefViewportHeight(140);
 
         VBox recipeSection = new VBox(4, recipeModeBar, recipeScroll);
 
-        root.setBottom(new VBox(8, modeBar, modeContent, new Separator(), recipeSection));
+        VBox.setVgrow(recipeScroll, Priority.ALWAYS);
+        tabs.getTabs().add(1, new Tab("Recipes", recipeSection));
+        root.setBottom(new VBox(8, modeBar, modeContent));
     }
 
     // Show pop-up alert table for listing ingredients
@@ -512,6 +582,11 @@ public class FridgeApplication extends Application {
     private boolean loadData() {
         try {
             Config config = Config.load();
+
+            if (config.aiEnabled()) {
+                aiParser = new GeminiRecipeParser(config.aiApiKey(), config.aiModel());
+            }
+
             try (Connection connection = DriverManager.getConnection(config.url(), config.user(), config.password())) {
                 Database.createTable(connection);
             }
@@ -524,7 +599,7 @@ public class FridgeApplication extends Application {
             return true;
         } catch (Exception e) {
             e.printStackTrace();
-            showError("Cannot start application:\n" + e);
+            startupError = e.toString();
             return false;
         }
     }

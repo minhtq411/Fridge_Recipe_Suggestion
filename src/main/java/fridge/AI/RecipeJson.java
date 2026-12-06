@@ -7,15 +7,13 @@ import fridge.Unit;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-public class ImplementedRecipeParser implements RecipeParser {
+public final class RecipeJson {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    @Override
-    public ParsedRecipe parsingDoc(String json) throws RecipeParserException {
-        return fromJson(json);
-    }
+    private RecipeJson() {}
 
     public static ParsedRecipe fromJson(String json) throws RecipeParserException {
         if (json == null || json.isBlank()) {
@@ -53,17 +51,13 @@ public class ImplementedRecipeParser implements RecipeParser {
                     }
                 }
 
-                String unitText = item.path("unit").asText("").trim().toUpperCase();
-                Unit unit = switch (unitText) {
-                    case "ML" -> Unit.ML;
-                    case "L" -> Unit.L;
-                    case "KG" -> Unit.KG;
-                    case "G" -> Unit.G;
-                    case "UNIT" -> Unit.UNIT;
-                    case "DOZEN" -> Unit.DOZEN;
-                    default -> null;
-                };
-
+                String unitText = item.path("unit").asText("").trim();
+                Unit unit = null;
+                try {
+                    unit = Unit.valueOf(unitText.toUpperCase(Locale.ROOT));
+                } catch (IllegalArgumentException ignored) {
+                    // not one of our units (for example "CUP" or "UNKNOWN")
+                }
                 ingredientList.add(new ParsedIngredient(ingName, qty, unit));
             }
 
