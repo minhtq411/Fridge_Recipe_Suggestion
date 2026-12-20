@@ -12,6 +12,12 @@ The fridge will automatically suggest the user what is the possible and best rec
 - Switch between **Add** and **Delete** modes to remove selected items from the fridge.
 - Added a new way to remove (adjust) a dish partially by its amount.
 - Integrated AI such that: Paste in a recipe (as text), and the AI will return the dish name and a structured list of ingredients, pre-filled into a recipe form to edit and save.
+- Have a local Postgre database.
+
+## Planning for extensions
+- To make the database online, whereas can be accessed by multi users via multi devices.
+- The application should be able to be ran and used on mobile devices.
+- Should have multi-users, with a proper password-hashing and authenticating.
 
 ## Tech Stack
 - **Language:** Java (JDK 26)
